@@ -1,80 +1,223 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Compile Elefante, feed it coordinate data, and open your animated SVG elephant in a browser."
+keywords: ["compile", "run", "svg", "gcc", "bash", "quickstart"]
 ---
 
-## Get started in three steps
+## Prerequisites
 
-Get your documentation site running locally and make your first customization.
+Before you begin, confirm you have:
 
-### Step 1: Set up your local environment
+- `gcc` installed and on your `PATH`
+- The project files: `int_main.c`, `libreria_svg.h`, `libreria_funciones.h`, `coordenadas_escaladas.txt`
+- A browser to view the resulting SVG
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+<Warning>
+  Always compile with the `-lm` flag. `int_main.c` includes `<math.h>`, and the linker will fail to resolve math symbols without it.
+</Warning>
 
-### Step 2: Deploy your changes
+---
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+## Compile and run
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+<Steps>
+  <Step title="Compile the program">
+    Run `gcc` from the project directory, linking the math library:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    <CodeGroup>
 
-### Step 3: Go live
+    ```bash named output
+    gcc int_main.c -lm -o elefante
+    ```
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    ```bash default a.out output
+    gcc int_main.c -lm
+    ```
+
+    </CodeGroup>
+
+    The first form produces an executable called `elefante`. The second produces the default `a.out`. Either works for the next step; adjust the run command accordingly.
+
+    <Note>
+      Both `libreria_svg.h` and `libreria_funciones.h` are `#include`d directly by `int_main.c`, so you do not need to compile or list them separately.
+    </Note>
+  </Step>
+
+  <Step title="Understand the input file">
+    `coordenadas_escaladas.txt` follows a strict three-part format that the program reads with `scanf`:
+
+    ```text coordenadas_escaladas.txt (first four lines)
+    100
+    1
+    648 44 700 44
+    700 44 732 64
+    ```
+
+    | Line(s) | Content | Variable in code |
+    |---|---|---|
+    | 1 | Number of line segments | `renglones` |
+    | 2 | Number of animated path circles | `numCirculosAleatorios` |
+    | 3 … end | Coordinate pairs `x1 y1 x2 y2` (one per line) | `x1[]`, `y1[]`, `x2[]`, `y2[]` |
+
+    The bundled file has `100` segments and `1` animated circle. Increase line 2 to add more animated circles to the output SVG.
+
+    <Tip>
+      The coordinates are pre-scaled to fit a 1000 × 1000 pixel canvas, which matches the `width` and `height` set in `inicioSvg()`.
+    </Tip>
+  </Step>
+
+  <Step title="Run the program and save the SVG">
+    Redirect `coordenadas_escaladas.txt` to `stdin` and capture `stdout` into an SVG file:
+
+    ```bash
+    ./elefante < coordenadas_escaladas.txt > imagen.svg
+    ```
+
+    If you compiled to `a.out`:
+
+    ```bash
+    ./a.out < coordenadas_escaladas.txt > imagen.svg
+    ```
+
+    The program prints no prompts — all output is valid SVG markup sent straight to `stdout`.
+  </Step>
+
+  <Step title="Open the SVG in a browser">
+    Any modern browser renders SVG files directly, including the CSS animations:
+
+    ```bash
+    # Linux
+    firefox imagen.svg
+
+    # macOS
+    open imagen.svg
+
+    # Or drag and drop imagen.svg onto a browser window
+    ```
+
+    You should see the elephant silhouette with coloured endpoint circles and one or more red circles animating around the outline.
+  </Step>
+</Steps>
+
+---
+
+## Use `proyecto.sh` instead
+
+`proyecto.sh` automates every step above. It also lets you choose the number of animated circles interactively before compiling.
+
+```bash proyecto.sh
+#!/bin/bash
+
+echo ingrese el numero de circulos a mostar en el contorno
+read numero
+echo el numero ingresado es $numero
+
+sed -i "2s/.*/$numero/" coordenadas_escaladas.txt
+gcc coordenadas_escaladas.txt
+echo compilando programa....
+echo ejecutando programa...
+gcc int_main.c -lm
+
+./a.out < coordenadas_escaladas.txt > imagen.svg; firefox imagen.svg
+```
+
+Run it with:
+
+```bash
+bash proyecto.sh
+```
+
+The script will:
+
+1. Prompt you to enter the number of animated circles.
+2. Overwrite line 2 of `coordenadas_escaladas.txt` with your number using `sed`.
+3. Compile `int_main.c` with `-lm`.
+4. Run the binary and pipe output to `imagen.svg`.
+5. Open `imagen.svg` in Firefox.
+
+<Warning>
+  `proyecto.sh` modifies `coordenadas_escaladas.txt` in-place using `sed -i`. Keep a backup copy of the original file if you want to preserve it.
+</Warning>
+
+<Note>
+  On macOS, replace `firefox imagen.svg` on the last line of the script with `open imagen.svg`.
+</Note>
+
+---
+
+## Use `contador.c` to inspect files
+
+`contador.c` is a standalone utility that counts the number of newline characters and total characters in any input. It is useful for verifying your coordinate file before feeding it to `elefante`.
+
+### Compile `contador`
+
+```bash
+gcc contador.c -o contador
+```
+
+### Count lines and characters in the input file
+
+```bash
+./contador < coordenadas_escaladas.txt
+```
+
+Example output:
+
+```text
+102
+607
+```
+
+The two numbers are:
+
+| Output line | Meaning |
+|---|---|
+| First | Number of newline characters (i.e., number of lines) |
+| Second | Total character count including newlines |
+
+Here is the full source of `contador.c` for reference:
+
+```c contador.c
+#include<stdio.h>
+int main()
+{
+    int c, nl;
+    long  nc;
+    nl = 0;
+    nc = 0;
+
+    while ((c = getchar()) != EOF) {
+        if (c == '\n') {
+            ++nl;
+        }
+        ++nc;
+    }
+    printf("%d\n", nl);
+    printf("%ld\n", nc);
+
+    return 0;
+}
+```
+
+<Tip>
+  You can pipe any text file through `contador` — not just the coordinate data. It works like the `wc -lc` command but written in plain C.
+</Tip>
+
+---
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Introduction" icon="book-open" href="/introduction">
+    Learn what each project file does and how they fit together.
+  </Card>
+  <Card title="Architecture" icon="sitemap" href="/how-it-works/architecture">
+    Understand how the C source files are organised and call each other.
+  </Card>
+  <Card title="Coordinate data" icon="map-pin" href="/how-it-works/coordinate-data">
+    Learn how the input format maps to the SVG canvas.
+  </Card>
+  <Card title="SVG output" icon="image" href="/how-it-works/svg-output">
+    Explore the structure of the generated SVG and each element type.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

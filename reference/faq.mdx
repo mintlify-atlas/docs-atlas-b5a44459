@@ -1,0 +1,113 @@
+---
+title: 'FAQ'
+description: 'Frequently asked questions about the Elefante SVG Generator project.'
+keywords: ['elefante', 'svg', 'faq', 'troubleshooting', 'c', 'animation']
+---
+
+<AccordionGroup>
+  <Accordion title="Why does the output SVG look different each time I run the program?">
+    The program calls `srand(time(NULL))` at the very start of `main()`, which seeds the random number generator with the current Unix timestamp. As a result, every run gets a different seed and produces different random values.
+
+    Two things in the output depend on `rand()`:
+
+    - **Circle colors** — `circulosInterseccion` calls `rand()%256` three times per endpoint to generate an RGB fill value.
+    - **Animation durations** — `circulosContorno` calls `rand()%60` once per animated circle to set how many seconds each circuit of the elephant path takes.
+
+    To get a reproducible output, replace `srand(time(NULL))` with a fixed seed such as `srand(42)`.
+  </Accordion>
+
+  <Accordion title="How do I change the number of animated circles?">
+    The animated circle count is controlled by the `numCirculosAleatorios` variable, which is read from stdin as the second integer before the coordinate data.
+
+    In `coordenadas_escaladas.txt`, this value lives on **line 2**. You can edit it directly:
+
+    ```
+    100
+    10        ← change this number
+    648 44 700 44
+    …
+    ```
+
+    Or, if you are using `proyecto.sh`, the script will prompt you for the number and replace line 2 automatically via `sed`:
+
+    ```bash
+    sed -i "2s/.*/$numero/" coordenadas_escaladas.txt
+    ```
+
+    You can also pass a different value on the command line when running manually:
+
+    ```bash
+    # Replace line 2 with 25 circles
+    sed -i "2s/.*/25/" coordenadas_escaladas.txt
+    ./a.out < coordenadas_escaladas.txt > imagen.svg
+    ```
+  </Accordion>
+
+  <Accordion title="Can I draw a shape other than an elephant?">
+    Yes. The program does not hard-code the elephant shape; it reads all coordinate data from stdin. To draw a different shape:
+
+    1. Prepare your own set of line-segment endpoints as `x1 y1 x2 y2` values, one pair per line, scaled to fit within 0–1000 on both axes.
+    2. Replace the coordinate data in `coordenadas_escaladas.txt` (lines 3 onward) with your data.
+    3. Update **line 1** of the file with the correct segment count.
+
+    For example, if your shape has 120 segments:
+
+    ```
+    120
+    10
+    0.000000 500.000000 100.000000 500.000000
+    …
+    ```
+
+    The rest of the program — line drawing, intersection circles, path animation — will work unchanged with your new data.
+  </Accordion>
+
+  <Accordion title="Why do I need -lm when compiling?">
+    The `-lm` flag links the C math library (`libm`). Although `int_main.c` itself does not call any math functions directly, it `#include`s `<math.h>`, and the header libraries (`libreria_svg.h`, `libreria_funciones.h`) are included transitively. On most Linux systems the linker will fail with an "undefined reference" error for math symbols if `-lm` is omitted.
+
+    Always compile with:
+
+    ```bash
+    gcc int_main.c -lm
+    ```
+
+    On macOS, `-lm` is usually not required because `libm` is bundled into `libSystem`, but including it does no harm.
+  </Accordion>
+
+  <Accordion title="What does contador.c do?">
+    `contador.c` is a small standalone utility that reads from stdin and reports two counts: the number of newline characters and the total number of characters (including newlines).
+
+    ```c
+    while ((c = getchar()) != EOF) {
+        if (c == '\n') ++nl;
+        ++nc;
+    }
+    printf("%d\n", nl);   // newline count
+    printf("%ld\n", nc);  // total character count
+    ```
+
+    It is not part of the main SVG pipeline. Compile and use it separately to inspect an input file:
+
+    ```bash
+    gcc contador.c -o contador
+    ./contador < coordenadas_escaladas.txt
+    ```
+
+    This outputs the number of lines followed by the total byte count, which can help verify that your input file has the expected number of rows before feeding it to the main program.
+  </Accordion>
+
+  <Accordion title="The SVG has some invalid XML — why?">
+    This is a known bug in `circulosInterseccion`. For every second endpoint (the `x2`/`y2` pair), the function wraps the self-closing `<circle … />` element inside a pair of bare `<circle>` tags:
+
+    ```xml
+    <circle cx="…" cy="…" r="5" fill="rgb(…)" />
+    <circle>
+    <circle cx="…" cy="…" r="5" fill="rgb(…)" />
+    </circle>
+    ```
+
+    The outer `<circle>` and `</circle>` tags are not valid SVG — `<circle>` is a void element and cannot contain child elements. Any strict XML parser will reject the file.
+
+    Most web browsers (including Firefox) apply HTML-style error recovery and render all the visible circles correctly despite the malformed markup, so the image still displays. If you need valid SVG output — for example, to use the file in Inkscape or another SVG tool that enforces well-formedness — remove the `printf("<circle>\n")` and `printf("</circle>\n")` lines from the `circulosInterseccion` function body in `libreria_svg.h`.
+  </Accordion>
+</AccordionGroup>

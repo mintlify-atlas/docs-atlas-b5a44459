@@ -1,0 +1,182 @@
+---
+title: 'SVG output'
+description: 'The SVG elements the program produces and how each generation function contributes to the final image.'
+---
+
+The program writes a complete, self-contained SVG document to `stdout`. It uses five distinct element types to build the image and its animation.
+
+## Canvas
+
+```c
+// libreria_svg.h
+void inicioSvg(void)
+{
+    printf("<svg width=\"1000\" height=\"1000\" xmlns=\"http://www.w3.org/2000/svg\">\n");
+}
+```
+
+Every output document opens with a **1000×1000 pixel** SVG canvas. The `xmlns` attribute is required for SVG files rendered outside of HTML.
+
+## SVG elements produced
+
+| Element | Produced by | Purpose |
+|---------|-------------|---------|
+| `<svg>` | `inicioSvg` / `finSvg` | Document wrapper |
+| `<line>` | `contornoLineas` | Visible silhouette segments |
+| `<circle>` | `circulosInterseccion` | Colored dots at segment endpoints |
+| `<path>` | `rutaContorno` | Invisible motion track |
+| `<circle>` + `<animateMotion>` | `circulosContorno` | Animated circles following the path |
+| `<mpath>` | `circulosContorno` | Links animation to the named path |
+
+## Line rendering — `contornoLineas`
+
+```c
+void contornoLineas(float x1[], float y1[], float x2[], float y2[], int renglones)
+{
+    for(int linea=0; linea<renglones; linea++)
+    {
+        printf("<line x1=\"%f\" y1=\"%f\" x2=\"%f\" y2=\"%f\" stroke=\"black\" stroke-width=\"3\" />\n",
+               x1[linea], y1[linea], x2[linea], y2[linea]);
+    }
+}
+```
+
+Each segment from the input file becomes one `<line>` element. All lines share the same style:
+
+- `stroke="black"` — solid black stroke
+- `stroke-width="3"` — 3-pixel-wide lines
+
+**Example output for one segment:**
+
+```xml
+<line x1="648.000000" y1="44.000000" x2="700.000000" y2="44.000000" stroke="black" stroke-width="3" />
+```
+
+## Intersection circles — `circulosInterseccion`
+
+```c
+void circulosInterseccion(float x1[], float y1[], float x2[], float y2[], int renglones)
+{
+    for(int circulos=0; circulos<renglones; circulos++)
+    {
+        printf("<circle cx=\"%f\" cy=\"%f\" r=\"5\" fill=\"rgb(%d,%d,%d)\" />\n",
+               x1[circulos], y1[circulos], rand()%256, rand()%256, rand()%256);
+        printf("<circle>\n");
+        printf("<circle cx=\"%f\" cy=\"%f\" r=\"5\" fill=\"rgb(%d,%d,%d)\" />\n",
+               x2[circulos], y2[circulos], rand()%256, rand()%256, rand()%256);
+        printf("</circle>\n");
+    }
+}
+```
+
+For each segment, this function places two 5-pixel-radius circles — one at `(x1, y1)` and one at `(x2, y2)` — each filled with an independent random RGB color.
+
+**Example output for one segment:**
+
+```xml
+<circle cx="648.000000" cy="44.000000" r="5" fill="rgb(214,37,190)" />
+<circle cx="700.000000" cy="44.000000" r="5" fill="rgb(88,201,14)" />
+```
+
+<Warning>
+  The code contains a known bug: a bare `<circle>` open tag and a `</circle>` close tag wrap the second circle element. This produces invalid SVG markup. Most browsers tolerate it, but it will fail strict XML validation.
+
+  ```xml
+  <!-- Buggy output structure -->
+  <circle cx="..." cy="..." r="5" fill="rgb(...)" />   <!-- first circle, fine -->
+  <circle>                                              <!-- invalid: no attributes, never closed properly -->
+  <circle cx="..." cy="..." r="5" fill="rgb(...)" />   <!-- second circle, rendered inside the wrapper -->
+  </circle>                                             <!-- closes the bare <circle> above -->
+  ```
+</Warning>
+
+## Contour path — `rutaContorno`
+
+```c
+void rutaContorno(float x1[], float y1[], int renglones)
+{
+    printf("<path id='rutaElefante' d='M ");
+    for(int i = 0; i < renglones; i++) {
+        printf("%f %f ", x1[i], y1[i]);
+    }
+    printf("' fill='none' stroke='none' />\n");
+}
+```
+
+This function collects all `x1,y1` start points and concatenates them into a single SVG path string using the `M` (moveto) command. The result is a continuous polyline that traces the silhouette.
+
+- `id='rutaElefante'` — referenced by `<animateMotion>` elements
+- `fill='none' stroke='none'` — the path is invisible; it exists only as a motion track
+
+**Example output (abbreviated):**
+
+```xml
+<path id='rutaElefante' d='M 648.000000 44.000000 700.000000 44.000000 732.000000 64.000000 ...' fill='none' stroke='none' />
+```
+
+<Note>
+  The path uses only `M` (absolute moveto) commands with no `L` (lineto). In SVG, successive coordinate pairs after the first `M` are treated as implicit `L` commands by most renderers, so the path still connects the points as expected.
+</Note>
+
+## Animated circles — `circulosContorno`
+
+```c
+void circulosContorno(int numCirculosAleatorios)
+{
+    for(int i = 0; i < numCirculosAleatorios; i++) {
+        printf("<circle r='10' fill='red'>\n");
+        printf("<animateMotion repeatCount='indefinite' dur='%ds'>\n", rand()%60);
+        printf("<mpath href='#rutaElefante' />\n");
+        printf("</animateMotion>\n");
+        printf("</circle>\n");
+    }
+}
+```
+
+Each animated circle is a red, 10-pixel-radius circle that travels along `#rutaElefante` indefinitely. The animation duration is a random integer between 0 and 59 seconds, chosen independently for each circle.
+
+**Example output for one animated circle:**
+
+```xml
+<circle r='10' fill='red'>
+  <animateMotion repeatCount='indefinite' dur='42s'>
+    <mpath href='#rutaElefante' />
+  </animateMotion>
+</circle>
+```
+
+<Warning>
+  A duration of `0s` is possible when `rand()%60` returns 0. This causes the circle to complete its loop instantly on every frame, which typically results in the circle appearing frozen at the path's start point. Clamp the value to at least `1s` to avoid this: `(rand()%59)+1`.
+</Warning>
+
+## Complete output structure
+
+The full document follows this element order:
+
+```xml
+<svg width="1000" height="1000" xmlns="http://www.w3.org/2000/svg">
+
+  <!-- 1. Line segments (contornoLineas) -->
+  <line x1="..." y1="..." x2="..." y2="..." stroke="black" stroke-width="3" />
+  <!-- ... repeated for each segment ... -->
+
+  <!-- 2. Endpoint circles (circulosInterseccion) -->
+  <circle cx="..." cy="..." r="5" fill="rgb(...)" />
+  <!-- ... repeated for each segment endpoint ... -->
+
+  <!-- 3. Invisible motion path (rutaContorno) -->
+  <path id='rutaElefante' d='M ...' fill='none' stroke='none' />
+
+  <!-- 4. Animated circles (circulosContorno) -->
+  <circle r='10' fill='red'>
+    <animateMotion repeatCount='indefinite' dur='...s'>
+      <mpath href='#rutaElefante' />
+    </animateMotion>
+  </circle>
+
+</svg>
+```
+
+<Tip>
+  Open the generated `.svg` file directly in a browser to see the animation play. Most SVG editors (Inkscape, Figma) will display the static geometry but may not render `<animateMotion>`.
+</Tip>

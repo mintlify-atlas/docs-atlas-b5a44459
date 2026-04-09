@@ -1,0 +1,140 @@
+---
+title: 'Shell script reference'
+description: 'How proyecto.sh builds and runs the Elefante SVG Generator.'
+keywords: ['elefante', 'proyecto.sh', 'shell', 'build', 'run', 'bash']
+---
+
+`proyecto.sh` is a convenience script that prompts for the animated-circle count, injects it into the input file, compiles the program, runs it, and opens the result in Firefox — all in one step.
+
+## How to run
+
+```bash
+bash proyecto.sh
+```
+
+Run the script from the same directory as `int_main.c` and `coordenadas_escaladas.txt`. Firefox must be installed and available on your `PATH` for the final step to work.
+
+---
+
+## Full script
+
+```bash
+#!/bin/bash
+
+echo ingrese el numero de circulos a mostar en el contorno 
+read numero
+echo el numero ingresado es $numero
+
+sed -i "2s/.*/$numero/" coordenadas_escaladas.txt
+gcc coordenadas_escaladas.txt
+echo compilando programa....
+echo ejecutando programa...
+gcc int_main.c -lm
+
+./a.out < coordenadas_escaladas.txt > imagen.svg; firefox imagen.svg
+```
+
+---
+
+## Step-by-step breakdown
+
+<Steps>
+  <Step title="Prompt for circle count">
+    ```bash
+    echo ingrese el numero de circulos a mostar en el contorno
+    read numero
+    echo el numero ingresado es $numero
+    ```
+
+    Prints a prompt (note the typo "mostar" instead of "mostrar"), reads a line of input from the user into the variable `$numero`, then echoes it back for confirmation.
+  </Step>
+
+  <Step title="Inject the circle count into the input file">
+    ```bash
+    sed -i "2s/.*/$numero/" coordenadas_escaladas.txt
+    ```
+
+    Replaces line 2 of `coordenadas_escaladas.txt` in-place with the value entered by the user. Line 1 contains the segment count (`renglones`) and line 2 contains `numCirculosAleatorios`; this is the value consumed by `circulosContorno` at runtime.
+
+    The `sed` expression `2s/.*/…/` matches the entire contents of line 2 (`.*`) and substitutes the new value. The `-i` flag edits the file in-place with no backup.
+  </Step>
+
+  <Step title="Erroneous gcc invocation (leftover command)">
+    ```bash
+    gcc coordenadas_escaladas.txt
+    ```
+
+    <Warning>
+      This line attempts to compile a plain-text data file with `gcc`. It will always fail with a compilation error and is almost certainly a leftover from an earlier draft of the script. The error output is discarded silently because the script does not use `set -e`. Execution continues regardless.
+    </Warning>
+  </Step>
+
+  <Step title="Compile the program">
+    ```bash
+    gcc int_main.c -lm
+    ```
+
+    Compiles `int_main.c` (which `#include`s both header libraries) and links the math library (`-lm`, required because `<math.h>` is included transitively). The output binary is written to `./a.out` in the current directory.
+  </Step>
+
+  <Step title="Run the program and open the result">
+    ```bash
+    ./a.out < coordenadas_escaladas.txt > imagen.svg; firefox imagen.svg
+    ```
+
+    Runs the compiled binary, feeding `coordenadas_escaladas.txt` as stdin and redirecting stdout to `imagen.svg`. Once the program exits, Firefox is launched with the generated file. The two commands are separated by `;` so Firefox opens even if the program exits with a non-zero status.
+  </Step>
+</Steps>
+
+---
+
+## Requirements
+
+| Requirement | Details |
+|---|---|
+| `gcc` | Must be installed and on `PATH`. |
+| `sed` | GNU `sed` is required for the `-i` flag without a backup suffix. macOS ships BSD `sed`, which requires `-i ''` instead. |
+| Firefox | Must be installed for the final `firefox imagen.svg` command. Any other browser can be substituted by editing that line. |
+| Working directory | The script must be run from the directory containing `int_main.c`, `libreria_svg.h`, `libreria_funciones.h`, and `coordenadas_escaladas.txt`. |
+
+---
+
+## Manual equivalent
+
+If you prefer not to use the script, you can run the same steps by hand:
+
+```bash
+# 1. Edit line 2 of the input file to set the circle count (e.g. 10)
+sed -i "2s/.*/10/" coordenadas_escaladas.txt
+
+# 2. Compile
+gcc int_main.c -lm
+
+# 3. Run and save SVG output
+./a.out < coordenadas_escaladas.txt > imagen.svg
+
+# 4. Open in a browser
+firefox imagen.svg
+# or: xdg-open imagen.svg
+# or: open imagen.svg   (macOS)
+```
+
+---
+
+## Input file format (`coordenadas_escaladas.txt`)
+
+The script feeds this file directly to the compiled program via stdin. Its format must match what `main()` expects:
+
+```
+100
+1
+648 44 700 44
+700 44 732 64
+…
+```
+
+| Line | Content |
+|---|---|
+| 1 | `renglones` — number of coordinate pairs that follow |
+| 2 | `numCirculosAleatorios` — number of animated circles (overwritten by the script) |
+| 3 … end | One `x1 y1 x2 y2` coordinate pair per line |

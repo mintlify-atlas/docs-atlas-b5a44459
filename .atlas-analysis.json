@@ -1,0 +1,44 @@
+{
+  "projectType": "general",
+  "projectName": "Elefante SVG Generator",
+  "projectDescription": "A C programming class project that reads line coordinate data and generates an animated SVG image of an elephant silhouette.",
+  "theme": "palm",
+  "primaryColor": "#5B8DB8",
+  "lightColor": "#A8C8E8",
+  "darkColor": "#1E3A5F",
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get Started",
+        "pages": ["introduction", "quickstart"]
+      },
+      {
+        "group": "How It Works",
+        "pages": ["how-it-works/architecture", "how-it-works/coordinate-data", "how-it-works/svg-output"]
+      },
+      {
+        "group": "Reference",
+        "pages": ["reference/functions", "reference/shell-script", "reference/faq"]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Reads scaled coordinate data defining an elephant outline (100+ line segments)",
+    "Generates valid SVG markup with lines, intersection circles, and animated path circles",
+    "Randomized RGB color circles at each coordinate intersection point",
+    "Animated circles that travel along the elephant contour path using SVG animateMotion",
+    "Shell script automation for compilation and rendering",
+    "Utility character/line counter tool (contador.c)"
+  ],
+  "publicApiSurface": [
+    "escaneoLineas(x1, y1, x2, y2, renglones) - reads line coordinate pairs from stdin",
+    "promedio(arreglo, cuantos) - calculates average of an integer array",
+    "inicioSvg() - prints SVG opening tag",
+    "finSvg() - prints SVG closing tag",
+    "contornoLineas(x1, y1, x2, y2, renglones) - renders line segments",
+    "circulosInterseccion(x1, y1, x2, y2, renglones) - renders colored circles at endpoints",
+    "circulosContorno(numCirculosAleatorios) - renders animated circles along the path",
+    "rutaContorno(x1, y1, renglones) - defines the SVG motion path",
+    "proyecto.sh - build and run script"
+  ]
+}

@@ -1,0 +1,155 @@
+---
+title: 'Architecture'
+description: 'How the Elefante SVG Generator is structured and how data flows from input to output.'
+---
+
+The program reads line-segment coordinates from standard input, processes them, and writes a fully formed SVG document to standard output. There are no external dependencies beyond the C standard library and the math library.
+
+## High-level data flow
+
+```
+stdin → parse coordinates → generate SVG elements → stdout
+```
+
+Data enters through `scanf`, is held in four parallel float arrays, then each SVG generation function consumes those arrays in sequence to produce output.
+
+## Source file overview
+
+<CodeGroup>
+
+```c int_main.c
+#include<stdio.h>
+#include<stdlib.h>
+#include<time.h>
+#include<string.h>
+#include<math.h>
+#include<unistd.h>
+
+#include"libreria_svg.h"
+#include"libreria_funciones.h"
+```
+
+```c libreria_svg.h
+// SVG output functions
+void inicioSvg(void);
+void finSvg(void);
+void contornoLineas(float x1[], float y1[], float x2[], float y2[], int renglones);
+void circulosInterseccion(float x1[], float y1[], float x2[], float y2[], int renglones);
+void rutaContorno(float x1[], float y1[], int renglones);
+void circulosContorno(int numCirculosAleatorios);
+```
+
+```c libreria_funciones.h
+// Utility functions
+void escaneoLineas(float x1[], float y1[], float x2[], float y2[], int renglones);
+float promedio(int arreglo[], int cuantos);
+```
+
+</CodeGroup>
+
+### `libreria_svg.h`
+
+Responsible for all SVG output. Every function in this file writes directly to `stdout` using `printf`. It handles:
+
+- Opening and closing the `<svg>` element
+- Rendering line segments as `<line>` elements
+- Placing colored `<circle>` elements at segment endpoints
+- Building the invisible `<path>` used as a motion track
+- Creating animated `<circle>` elements that travel along the path
+
+### `libreria_funciones.h`
+
+Responsible for data input and utility math. It handles:
+
+- Reading coordinate lines from `stdin` into the four arrays
+- A `promedio` (average) function intended for center-of-mass calculation (currently unused in the main pipeline)
+
+## Call sequence
+
+`main` orchestrates the pipeline in a fixed order. Each step depends on the arrays being populated by the step before it.
+
+<Steps>
+  <Step title="Seed the random number generator">
+    ```c
+    srand(time(NULL));
+    ```
+    Called once at program start so that circle colors and animation durations differ on every run.
+  </Step>
+  <Step title="Read header values from stdin">
+    ```c
+    scanf("%d", &renglones);
+    scanf("%d", &numCirculosAleatorios);
+    ```
+    `renglones` is the number of line segments to read. `numCirculosAleatorios` is how many animated circles to place on the contour path.
+  </Step>
+  <Step title="escaneoLineas — populate coordinate arrays">
+    ```c
+    escaneoLineas(x1, y1, x2, y2, renglones);
+    ```
+    Reads `renglones` lines from `stdin`, each containing four floats (`x1 y1 x2 y2`), and stores them in the four parallel arrays declared in `main`.
+  </Step>
+  <Step title="inicioSvg — open the SVG document">
+    ```c
+    inicioSvg();
+    ```
+    Writes the opening `<svg width="1000" height="1000" ...>` tag to `stdout`.
+  </Step>
+  <Step title="contornoLineas — draw the silhouette lines">
+    ```c
+    contornoLineas(x1, y1, x2, y2, renglones);
+    ```
+    Iterates over all segments and writes a `<line>` element for each one.
+  </Step>
+  <Step title="circulosInterseccion — mark segment endpoints">
+    ```c
+    circulosInterseccion(x1, y1, x2, y2, renglones);
+    ```
+    Places a small colored `<circle>` at every start and end point of each segment.
+  </Step>
+  <Step title="rutaContorno — build the motion path">
+    ```c
+    rutaContorno(x1, y1, renglones);
+    ```
+    Assembles a `<path id='rutaElefante'>` from all `x1,y1` points. The path is invisible but serves as the track for animated circles.
+  </Step>
+  <Step title="circulosContorno — add animated circles">
+    ```c
+    circulosContorno(numCirculosAleatorios);
+    ```
+    Creates `numCirculosAleatorios` red circles, each with an `<animateMotion>` element that references `#rutaElefante`.
+  </Step>
+  <Step title="finSvg — close the SVG document">
+    ```c
+    finSvg();
+    ```
+    Writes the closing `</svg>` tag.
+  </Step>
+</Steps>
+
+## Why `-lm` is required
+
+Both header files `#include` standard C headers. `int_main.c` directly includes `<math.h>`:
+
+```c
+#include<math.h>
+```
+
+The C standard library does not automatically link the math library on most Unix systems. You must pass `-lm` to the compiler explicitly:
+
+```bash
+gcc int_main.c -o elefante -lm
+```
+
+Without `-lm`, the linker will fail with undefined references to math functions even if none are called at runtime in the current version — the header itself is enough to require the flag.
+
+## Random colors and durations
+
+```c
+srand(time(NULL));
+```
+
+`srand` seeds the pseudo-random number generator with the current Unix timestamp. This means each execution produces different circle colors (via `rand()%256` for R, G, B) and different animation durations (via `rand()%60` for seconds). Two runs within the same second will produce identical output.
+
+<Tip>
+  Pipe the output to a file to save a specific rendering: `./elefante < coordenadas_escaladas.txt > elefante.svg`
+</Tip>

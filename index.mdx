@@ -1,97 +1,47 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Elefante SVG Generator"
+description: "A C program that reads coordinate data and generates an animated SVG image of an elephant silhouette."
 ---
 
-## Setting up
+Elefante is a C programming class project that transforms a set of scaled line coordinates into a full SVG image. It draws the elephant's outline as connected line segments, places colorful circles at every intersection point, and animates additional circles traveling along the contour path.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Introduction" icon="book-open" href="/introduction">
+    Learn what Elefante does, how it's structured, and what you need to run it.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Compile and generate your first SVG elephant in under five minutes.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="How It Works" icon="gears" href="/how-it-works/architecture">
+    Understand the program flow, from reading coordinates to writing SVG output.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Function Reference" icon="code" href="/reference/functions">
+    Full reference for every function in the SVG and utility libraries.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What the program produces
 
-Everything you need to create world-class documentation.
+Given a coordinate file and a circle count, Elefante outputs an SVG file that includes:
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+- **Line segments** tracing the elephant silhouette from 100+ coordinate pairs
+- **Colored circles** at every line endpoint, each filled with a random RGB color
+- **Animated circles** that follow the elephant's contour path indefinitely
+- A hidden `<path>` element that defines the motion route for animations
 
-## Need inspiration?
+## Get started
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Steps>
+  <Step title="Install GCC">
+    Make sure `gcc` is available on your system. On most Linux distributions it is pre-installed or available via your package manager.
+  </Step>
+  <Step title="Compile the program">
+    Run `gcc int_main.c -lm -o elefante` from the project directory to build the executable.
+  </Step>
+  <Step title="Run with coordinate data">
+    Feed the included coordinate file to the program: `./elefante < coordenadas_escaladas.txt > imagen.svg`
+  </Step>
+  <Step title="Open the SVG">
+    Open `imagen.svg` in any modern browser to see the animated elephant illustration.
+  </Step>
+</Steps>

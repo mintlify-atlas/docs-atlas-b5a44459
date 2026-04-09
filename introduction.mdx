@@ -1,0 +1,111 @@
+---
+title: "Introduction"
+description: "Elefante SVG Generator — a C class project that reads coordinate data and produces an animated SVG elephant silhouette."
+keywords: ["elefante", "svg", "c", "animation", "elephant", "coordinate"]
+---
+
+## What is Elefante?
+
+Elefante is a C programming class project that reads line-segment coordinate data from standard input and writes a complete, self-contained SVG file to standard output. Open the output in any browser and you see an elephant silhouette built from hundreds of lines, coloured intersection circles, and red circles that animate along the elephant's outline.
+
+The project covers several foundational C topics: array I/O with `scanf`, modular code organisation through header files, `printf`-driven output, random number generation, and linking the math library.
+
+## What it produces
+
+The generated SVG (`1000 × 1000` pixels) contains four layered elements:
+
+| Element | Function in the SVG |
+|---|---|
+| `<line>` elements | Draw the elephant silhouette from the coordinate segments |
+| Coloured `<circle>` elements | Mark every line-segment endpoint with a random RGB fill |
+| A hidden `<path id="rutaElefante">` | Traces the outline; used as an animation track |
+| Animated `<circle>` elements | Red circles that travel around the path at random speeds |
+
+## Project files
+
+<CardGroup cols={2}>
+  <Card title="int_main.c" icon="c">
+    Entry point. Reads the two header values and coordinate array from `stdin`, then calls the SVG and utility functions in sequence.
+  </Card>
+  <Card title="libreria_svg.h" icon="image">
+    SVG generation library. Defines `inicioSvg`, `finSvg`, `contornoLineas`, `circulosInterseccion`, `rutaContorno`, and `circulosContorno`.
+  </Card>
+  <Card title="libreria_funciones.h" icon="brackets-curly">
+    Utility library. Provides `escaneoLineas` (reads coordinate pairs into four `float` arrays) and `promedio` (calculates an arithmetic mean).
+  </Card>
+  <Card title="coordenadas_escaladas.txt" icon="file-text">
+    Input data file. 102 lines: a line-segment count, an animated-circle count, and 100 coordinate-pair rows scaled to the 1000 × 1000 canvas.
+  </Card>
+  <Card title="proyecto.sh" icon="square-terminal">
+    Shell script that prompts for the animated-circle count, patches the input file, compiles the program, runs it, and opens `imagen.svg` in Firefox.
+  </Card>
+  <Card title="contador.c" icon="hash">
+    Standalone utility. Counts the number of newlines and total characters in any file piped to it — useful for inspecting the input data.
+  </Card>
+</CardGroup>
+
+## Prerequisites
+
+| Requirement | Purpose |
+|---|---|
+| `gcc` | Compiles `int_main.c` and `contador.c` |
+| Math library (`-lm`) | Required at link time; `int_main.c` includes `<math.h>` |
+| A POSIX shell (bash) | Needed to run `proyecto.sh` and I/O redirection |
+| A modern browser | Opens the `.svg` output file for viewing |
+
+<Note>
+  The project was developed and tested on Linux. Any system with GCC and a POSIX shell works. On macOS, replace `firefox` in `proyecto.sh` with `open`.
+</Note>
+
+## Project structure
+
+```
+elefante/
+├── int_main.c                # Main program — entry point
+├── libreria_svg.h            # SVG output functions
+├── libreria_funciones.h      # Coordinate scanning and math utilities
+├── coordenadas_escaladas.txt # Input: 100 line segments + metadata
+├── proyecto.sh               # Build + run automation script
+└── contador.c                # Standalone line/character counter
+```
+
+### Data flow
+
+```
+coordenadas_escaladas.txt
+        │
+        ▼  (stdin)
+   int_main.c
+        │
+        ├── escaneoLineas()       reads x1,y1,x2,y2 arrays
+        ├── inicioSvg()           prints <svg> opening tag
+        ├── contornoLineas()      prints <line> elements
+        ├── circulosInterseccion() prints coloured <circle> elements
+        ├── rutaContorno()        prints hidden <path>
+        ├── circulosContorno()    prints animated <circle> elements
+        └── finSvg()             prints </svg> closing tag
+                │
+                ▼  (stdout)
+           imagen.svg  →  browser
+```
+
+<Tip>
+  Because the program reads from `stdin` and writes to `stdout`, you can pipe any conforming coordinate file through it — you are not limited to `coordenadas_escaladas.txt`.
+</Tip>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Compile the project, run it, and view your first SVG in under five minutes.
+  </Card>
+  <Card title="Architecture" icon="sitemap" href="/how-it-works/architecture">
+    Deep dive into how the C source files are organised and how they interact.
+  </Card>
+  <Card title="Coordinate data" icon="map-pin" href="/how-it-works/coordinate-data">
+    Understand the format of the input file and how coordinates map to the canvas.
+  </Card>
+  <Card title="SVG output" icon="image" href="/how-it-works/svg-output">
+    Explore the structure of the generated SVG and each element type.
+  </Card>
+</CardGroup>
